@@ -124,14 +124,27 @@ class DataProvider extends ChangeNotifier {
     businessName: 'MU Food Business',
     dailyBudget: 0,
   );
+  BusinessSettings settings = BusinessSettings.initial;
+  List<Customer> customers = [];
+  List<Order> orders = [];
+  List<Employee> employees = [];
+  List<EmployeeAttendance> attendance = [];
+  List<EggEntry> eggLedger = [];
+  List<StockMovement> stockMovements = [];
+  List<CashTransaction> cashTransactions = [];
 
   DataProvider(this.store) {
     _subscribe();
   }
 
-  bool get isLoading => _loaded.length < 13;
+  bool get isLoading => _loaded.length < 21;
 
   String? get error => _errors.isEmpty ? null : _errors.values.first;
+
+  Sack? get activeSack => sacks
+          .where((sack) => sack.id == settings.activeSackId)
+          .firstOrNull ??
+      sacks.where((sack) => sack.isActive).firstOrNull;
 
   void _watch<T>(
     String key,
@@ -171,6 +184,16 @@ class DataProvider extends ChangeNotifier {
     _watch('personalIncome', store.personalIncome(),
         (value) => personalIncome = value);
     _watch('profile', store.profile(), (value) => profile = value);
+    _watch('settings', store.settings(), (value) => settings = value);
+    _watch('customers', store.customers(), (value) => customers = value);
+    _watch('orders', store.orders(), (value) => orders = value);
+    _watch('employees', store.employees(), (value) => employees = value);
+    _watch('attendance', store.attendance(), (value) => attendance = value);
+    _watch('eggLedger', store.eggLedger(), (value) => eggLedger = value);
+    _watch('stockMovements', store.stockMovements(),
+        (value) => stockMovements = value);
+    _watch('cashTransactions', store.cashTransactions(),
+        (value) => cashTransactions = value);
   }
 
   void retry() {

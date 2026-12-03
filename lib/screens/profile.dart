@@ -341,6 +341,44 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 onTap: () => context.push('/sacks'),
                               ),
                               _Tile(
+                                icon: Icons.tune,
+                                title: S.businessSettings,
+                                subtitle: data.settings.activated
+                                    ? 'Sack ${data.settings.activeSackNumber} active'
+                                    : 'Activate sack 8 cycle',
+                                onTap: () => context.push('/business-settings'),
+                              ),
+                              _Tile(
+                                icon: Icons.shopping_bag_outlined,
+                                title: S.orders,
+                                subtitle: '${data.orders.length} orders',
+                                onTap: () => context.push('/orders'),
+                              ),
+                              _Tile(
+                                icon: Icons.people_outline,
+                                title: S.customers,
+                                subtitle: '${data.customers.length} customers',
+                                onTap: () => context.push('/customers'),
+                              ),
+                              _Tile(
+                                icon: Icons.egg_outlined,
+                                title: S.inventory,
+                                subtitle: 'Potatoes and eggs',
+                                onTap: () => context.push('/inventory'),
+                              ),
+                              _Tile(
+                                icon: Icons.badge_outlined,
+                                title: S.employees,
+                                subtitle: '${data.employees.length} employees',
+                                onTap: () => context.push('/employees'),
+                              ),
+                              _Tile(
+                                icon: Icons.payments_outlined,
+                                title: S.cash,
+                                subtitle: 'Cash in, out and reconciliation',
+                                onTap: () => context.push('/cash'),
+                              ),
+                              _Tile(
                                 icon: Icons.label_outline,
                                 title: S.expenseNames,
                                 subtitle: 'Quick expense entries',

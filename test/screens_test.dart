@@ -11,13 +11,19 @@ import 'package:mzumbefood/screens/analytics.dart';
 import 'package:mzumbefood/screens/auth/create_account.dart';
 import 'package:mzumbefood/screens/auth/forgot_password.dart';
 import 'package:mzumbefood/screens/auth/sign_in.dart';
+import 'package:mzumbefood/screens/business_settings.dart';
+import 'package:mzumbefood/screens/cash.dart';
+import 'package:mzumbefood/screens/customers.dart';
 import 'package:mzumbefood/screens/debts.dart';
+import 'package:mzumbefood/screens/employees.dart';
 import 'package:mzumbefood/screens/expense_names.dart';
 import 'package:mzumbefood/screens/history.dart';
 import 'package:mzumbefood/screens/home.dart';
 import 'package:mzumbefood/screens/ingredients.dart';
+import 'package:mzumbefood/screens/inventory.dart';
 import 'package:mzumbefood/screens/menu.dart';
 import 'package:mzumbefood/screens/mishkaki.dart';
+import 'package:mzumbefood/screens/orders.dart';
 import 'package:mzumbefood/screens/personal_budget.dart';
 import 'package:mzumbefood/screens/personal_income.dart';
 import 'package:mzumbefood/screens/profile.dart';
@@ -141,6 +147,49 @@ void main() {
     expect(find.text('Transport'), findsWidgets);
   });
 
+  testWidgets('orders screen renders customer order', (tester) async {
+    await pumpScreen(tester, const OrdersScreen(), seed: seedOperations);
+    expect(find.byType(OrdersScreen), findsOneWidget);
+    expect(find.text('Juma'), findsWidgets);
+    expect(find.textContaining('Chips Mayai'), findsWidgets);
+  });
+
+  testWidgets('customers screen renders customer', (tester) async {
+    await pumpScreen(tester, const CustomersScreen(), seed: seedOperations);
+    expect(find.text('Juma'), findsWidgets);
+    expect(find.text(S.customers), findsWidgets);
+  });
+
+  testWidgets('employees screen renders worked day and wages', (tester) async {
+    await pumpScreen(tester, const EmployeesScreen(), seed: seedOperations);
+    expect(find.text('Employee One'), findsWidgets);
+    expect(find.text(S.worked), findsWidgets);
+  });
+
+  testWidgets('inventory screen renders eggs and potatoes', (tester) async {
+    await pumpScreen(tester, const InventoryScreen(), seed: seedOperations);
+    expect(find.text('Potatoes'), findsWidgets);
+    expect(find.text('Eggs'), findsWidgets);
+    expect(find.textContaining('Purchased'), findsWidgets);
+  });
+
+  testWidgets('cash screen renders balance and entry', (tester) async {
+    await pumpScreen(tester, const CashScreen(), seed: seedOperations);
+    expect(find.text(S.cash), findsWidgets);
+    expect(find.textContaining('Sales'), findsWidgets);
+  });
+
+  testWidgets('business settings screen renders sack cycle', (tester) async {
+    await pumpScreen(
+      tester,
+      const BusinessSettingsScreen(),
+      seed: seedOperations,
+    );
+    expect(find.byType(BusinessSettingsScreen), findsOneWidget);
+    expect(find.text(S.businessSettings), findsOneWidget);
+    expect(find.textContaining('Sack 8'), findsWidgets);
+  });
+
   testWidgets('app shell renders five tabs and quick actions', (tester) async {
     await pumpScreen(
       tester,
@@ -155,6 +204,135 @@ void main() {
     final homeCenter = tester.getCenter(find.byKey(const Key('nav-home')));
     expect(homeCenter.dx, closeTo(540, 2));
   });
+}
+
+void seedOperations(InMemoryRepository repository) {
+  final now = DateTime.now();
+  final dayKey = Fmt.dayKey(now);
+  final settings = BusinessSettings(
+    activated: true,
+    activeSackNumber: 8,
+    activeSackId: 'sack-8',
+    cycleStartedAt: now,
+  );
+  repository.seed(Collections.settings, 'business', settings.toMap());
+  repository.seed(
+    Collections.sacks,
+    'sack-8',
+    Sack(
+      id: 'sack-8',
+      product: 'Potatoes',
+      boughtDate: now,
+      dayKey: dayKey,
+      cost: 110000,
+      finishedDate: null,
+      note: '',
+      number: 8,
+      status: 'active',
+      openingPotatoStock: 110000,
+    ).toMap(),
+  );
+  repository.seed(
+    Collections.customers,
+    'customer-1',
+    Customer(
+      id: 'customer-1',
+      name: 'Juma',
+      phone: '0712345678',
+      source: 'online',
+      createdAt: now,
+      updatedAt: now,
+      lastOrderAt: now,
+      orderCount: 1,
+      totalSpend: 2000,
+    ).toMap(),
+  );
+  final order = Order.create(
+    id: 'order-1',
+    customerId: 'customer-1',
+    customerName: 'Juma',
+    customerPhone: '0712345678',
+    source: 'online',
+    status: 'delivered',
+    items: const [
+      SaleLine(
+        menuItemId: 'chips-mayai',
+        name: 'Chips Mayai',
+        qty: 1,
+        unitPrice: 2000,
+        unitCostAtSale: 700,
+        note: '',
+      ),
+    ],
+    sackId: 'sack-8',
+    paid: true,
+  );
+  repository.seed(Collections.orders, order.id, order.toMap());
+  repository.seed(
+    Collections.employees,
+    'employee-1',
+    Employee(
+      id: 'employee-1',
+      name: 'Employee One',
+      phone: '',
+      dailyWage: 5000,
+      createdAt: now,
+    ).toMap(),
+  );
+  repository.seed(
+    Collections.attendance,
+    'attendance-1',
+    EmployeeAttendance(
+      id: 'attendance-1',
+      employeeId: 'employee-1',
+      employeeName: 'Employee One',
+      date: now,
+      dayKey: dayKey,
+      wage: 5000,
+      sackId: 'sack-8',
+    ).toMap(),
+  );
+  repository.seed(
+    Collections.eggLedger,
+    'egg-1',
+    EggEntry(
+      id: 'egg-1',
+      date: now,
+      dayKey: dayKey,
+      type: 'purchase',
+      trays: 1,
+      cost: 9500,
+      sackId: 'sack-8',
+    ).toMap(),
+  );
+  repository.seed(
+    Collections.stockMovements,
+    'stock-1',
+    StockMovement(
+      id: 'stock-1',
+      date: now,
+      dayKey: dayKey,
+      type: 'purchase',
+      quantity: 100,
+      unit: 'kg',
+      amount: 50000,
+      sackId: 'sack-8',
+    ).toMap(),
+  );
+  repository.seed(
+    Collections.cashTransactions,
+    'cash-1',
+    CashTransaction(
+      id: 'cash-1',
+      date: now,
+      dayKey: dayKey,
+      type: 'in',
+      amount: 50000,
+      category: 'Sales',
+      method: 'cash',
+      sackId: 'sack-8',
+    ).toMap(),
+  );
 }
 
 void seedBasics(InMemoryRepository repository) {

@@ -1,3 +1,4 @@
+import 'package:mzumbefood/core/format.dart';
 import 'package:mzumbefood/core/serialization.dart';
 import 'package:mzumbefood/data/repository.dart';
 import 'package:mzumbefood/models/models.dart';
@@ -16,6 +17,14 @@ abstract final class Collections {
   static const debtPayments = 'debtPayments';
   static const personalExpenses = 'personalExpenses';
   static const personalIncome = 'personalIncome';
+  static const settings = 'settings';
+  static const customers = 'customers';
+  static const orders = 'orders';
+  static const employees = 'employees';
+  static const attendance = 'attendance';
+  static const eggLedger = 'eggLedger';
+  static const stockMovements = 'stockMovements';
+  static const cashTransactions = 'cashTransactions';
 }
 
 class DataStore {
@@ -117,8 +126,157 @@ class DataStore {
             : OwnerProfile.fromMap(rows.first),
       );
 
+  Stream<BusinessSettings> settings() =>
+      repository.watch(Collections.settings).map(
+            (rows) => rows.isEmpty
+                ? BusinessSettings.initial
+                : BusinessSettings.fromMap(rows.first),
+          );
+
+  Stream<List<Customer>> customers() =>
+      repository.watch(Collections.customers).map(
+            (rows) => rows
+                .map((row) => Customer.fromMap(asString(row['id']), row))
+                .toList()
+              ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt)),
+          );
+
+  Stream<List<Order>> orders() => repository.watch(Collections.orders).map(
+        (rows) => rows
+            .map((row) => Order.fromMap(asString(row['id']), row))
+            .toList()
+          ..sort((a, b) => b.createdAt.compareTo(a.createdAt)),
+      );
+
+  Stream<List<Employee>> employees() =>
+      repository.watch(Collections.employees).map(
+            (rows) => rows
+                .map((row) => Employee.fromMap(asString(row['id']), row))
+                .toList()
+              ..sort((a, b) => a.name.compareTo(b.name)),
+          );
+
+  Stream<List<EmployeeAttendance>> attendance() =>
+      repository.watch(Collections.attendance).map(
+            (rows) => rows
+                .map(
+                  (row) => EmployeeAttendance.fromMap(asString(row['id']), row),
+                )
+                .toList()
+              ..sort((a, b) => b.date.compareTo(a.date)),
+          );
+
+  Stream<List<EggEntry>> eggLedger() =>
+      repository.watch(Collections.eggLedger).map(
+            (rows) => rows
+                .map((row) => EggEntry.fromMap(asString(row['id']), row))
+                .toList()
+              ..sort((a, b) => b.date.compareTo(a.date)),
+          );
+
+  Stream<List<StockMovement>> stockMovements() =>
+      repository.watch(Collections.stockMovements).map(
+            (rows) => rows
+                .map((row) => StockMovement.fromMap(asString(row['id']), row))
+                .toList()
+              ..sort((a, b) => b.date.compareTo(a.date)),
+          );
+
+  Stream<List<CashTransaction>> cashTransactions() =>
+      repository.watch(Collections.cashTransactions).map(
+            (rows) => rows
+                .map((row) => CashTransaction.fromMap(asString(row['id']), row))
+                .toList()
+              ..sort((a, b) => b.date.compareTo(a.date)),
+          );
+
   Future<void> saveProfile(OwnerProfile profile) =>
       repository.write(Collections.profile, 'profile', profile.toMap());
+
+  Future<void> saveSettings(BusinessSettings settings) =>
+      repository.write(Collections.settings, 'business', settings.toMap());
+
+  Future<void> activateSackCycle([BusinessSettings? current]) async {
+    final settings = current ?? await this.settings().first;
+    if (settings.activated && settings.activeSackId != null) return;
+    final number = settings.activeSackNumber <= 0 ? 8 : settings.activeSackNumber;
+    final now = DateTime.now();
+    final sack = Sack(
+      id: 'sack-$number',
+      product: 'Potatoes',
+      boughtDate: now,
+      dayKey: Fmt.dayKey(now),
+      cost: settings.potatoStartingStock,
+      finishedDate: null,
+      note: 'Sack $number opening cycle',
+      number: number,
+      status: 'active',
+      openingPotatoStock: settings.potatoStartingStock,
+    );
+    await saveSack(sack);
+    await saveSettings(
+      settings.copyWith(
+        activated: true,
+        activeSackNumber: number,
+        activeSackId: sack.id,
+        cycleStartedAt: now,
+      ),
+    );
+  }
+
+  Future<Sack?> activeSack() async {
+    final settings = await this.settings().first;
+    if (!settings.activated || settings.activeSackId == null) return null;
+    final sacks = await repository.watch(Collections.sacks).first;
+    for (final row in sacks) {
+      if (asString(row['id']) == settings.activeSackId) {
+        return Sack.fromMap(asString(row['id']), row);
+      }
+    }
+    return null;
+  }
+
+  Future<Sack> closeActiveSack({
+    required double confirmedProfit,
+    BusinessSettings? current,
+  }) async {
+    final settings = current ?? await this.settings().first;
+    final sack = await activeSack();
+    if (sack == null) {
+      throw StateError('No active sack to close.');
+    }
+    final now = DateTime.now();
+    final closed = sack.copyWith(
+      finishedDate: now,
+      status: 'closed',
+      confirmedProfit: confirmedProfit,
+      confirmedAt: now,
+    );
+    await saveSack(closed);
+    final nextNumber = (sack.number ?? settings.activeSackNumber) + 1;
+    final next = Sack(
+      id: 'sack-$nextNumber',
+      product: 'Potatoes',
+      boughtDate: now,
+      dayKey: Fmt.dayKey(now),
+      cost: settings.potatoStartingStock,
+      finishedDate: null,
+      note: 'Sack $nextNumber opening cycle',
+      number: nextNumber,
+      status: 'active',
+      openingPotatoStock: settings.potatoStartingStock,
+    );
+    await saveSack(next);
+    await saveSettings(
+      settings.copyWith(
+        activated: true,
+        activeSackNumber: nextNumber,
+        activeSackId: next.id,
+        cycleStartedAt: now,
+      ),
+    );
+    return next;
+  }
 
   Future<void> saveMenuItem(MenuItem item) =>
       repository.write(Collections.menuItems, item.id, item.toMap());
@@ -136,7 +294,16 @@ class DataStore {
       repository.delete(Collections.ingredients, id);
 
   Future<void> saveSale(Sale sale, {Debt? debt}) async {
-    await repository.write(Collections.sales, sale.id, sale.toMap());
+    var toSave = sale;
+    if (sale.sackId == null && sale.updatedAt == null) {
+      final settings = await this.settings().first;
+      final cycleStart = settings.cycleStartedAt;
+      final inCycle = cycleStart == null || !sale.date.isBefore(cycleStart);
+      if (settings.activated && settings.activeSackId != null && inCycle) {
+        toSave = sale.copyWith(sackId: settings.activeSackId);
+      }
+    }
+    await repository.write(Collections.sales, toSave.id, toSave.toMap());
     if (debt != null) {
       await repository.write(Collections.debts, debt.id, debt.toMap());
     }
@@ -145,7 +312,16 @@ class DataStore {
   Future<void> deleteSale(String id) => repository.delete(Collections.sales, id);
 
   Future<void> saveExpense(Expense expense) async {
-    await repository.write(Collections.expenses, expense.id, expense.toMap());
+    var toSave = expense;
+    if (expense.sackId == null) {
+      final settings = await this.settings().first;
+      final cycleStart = settings.cycleStartedAt;
+      final inCycle = cycleStart == null || !expense.createdAt.isBefore(cycleStart);
+      if (settings.activated && settings.activeSackId != null && inCycle) {
+        toSave = expense.copyWith(sackId: settings.activeSackId);
+      }
+    }
+    await repository.write(Collections.expenses, toSave.id, toSave.toMap());
     final existing = await _firstWhere(
       Collections.expenseNames,
       (row) => asString(row['name']).toLowerCase() == expense.name.toLowerCase(),
@@ -210,6 +386,144 @@ class DataStore {
   }
 
   Future<void> deleteDebt(String id) => repository.delete(Collections.debts, id);
+
+  Future<void> saveCustomer(Customer customer) =>
+      repository.write(Collections.customers, customer.id, customer.toMap());
+
+  Future<void> deleteCustomer(String id) =>
+      repository.delete(Collections.customers, id);
+
+  Future<Customer> upsertCustomer({
+    required String name,
+    required String phone,
+    String source = 'walkIn',
+    double orderTotal = 0,
+    DateTime? at,
+    String notes = '',
+  }) async {
+    final rows = await repository.watch(Collections.customers).first;
+    final customers =
+        rows.map((row) => Customer.fromMap(asString(row['id']), row)).toList();
+    final lookup = Customer.normalizeKey(phone.isNotEmpty ? phone : name);
+    final phoneKey = Customer.normalizeKey(phone);
+    final nameKey = Customer.normalizeKey(name);
+    Customer? existing;
+    for (final customer in customers) {
+      final phoneMatch =
+          phone.isNotEmpty && Customer.normalizeKey(customer.phone) == phoneKey;
+      final nameMatch = Customer.normalizeKey(customer.name) == nameKey;
+      final canUseName = customer.phone.isEmpty;
+      if (customer.key == lookup ||
+          phoneMatch ||
+          (nameMatch && (phone.isEmpty || canUseName))) {
+        existing = customer;
+        break;
+      }
+    }
+    final now = at ?? DateTime.now();
+    final customer = existing == null
+        ? Customer(
+            id: newId(),
+            name: name,
+            phone: phone,
+            source: source,
+            createdAt: now,
+            updatedAt: now,
+            lastOrderAt: orderTotal > 0 ? now : null,
+            orderCount: orderTotal > 0 ? 1 : 0,
+            totalSpend: orderTotal,
+            notes: notes,
+          )
+        : existing.copyWith(
+            name: name.isEmpty ? existing.name : name,
+            phone: phone.isEmpty ? existing.phone : phone,
+            source: source,
+            updatedAt: now,
+            lastOrderAt: orderTotal > 0 ? now : existing.lastOrderAt,
+            orderCount: orderTotal > 0
+                ? existing.orderCount + 1
+                : existing.orderCount,
+            totalSpend:
+                orderTotal > 0 ? existing.totalSpend + orderTotal : existing.totalSpend,
+            notes: notes.isEmpty ? existing.notes : notes,
+          );
+    await saveCustomer(customer);
+    return customer;
+  }
+
+  Future<void> saveOrder(Order order) =>
+      repository.write(Collections.orders, order.id, order.toMap());
+
+  Future<void> deleteOrder(String id) =>
+      repository.delete(Collections.orders, id);
+
+  Future<Order> saveOrderWithCustomer(Order order) async {
+    final customer = await upsertCustomer(
+      name: order.customerName,
+      phone: order.customerPhone,
+      source: order.source,
+      orderTotal: order.total,
+      at: order.createdAt,
+    );
+    final withCustomer = order.copyWith(customerId: customer.id);
+    await saveOrder(withCustomer);
+    return withCustomer;
+  }
+
+  Future<void> saveEmployee(Employee employee) =>
+      repository.write(Collections.employees, employee.id, employee.toMap());
+
+  Future<void> deleteEmployee(String id) =>
+      repository.delete(Collections.employees, id);
+
+  Future<void> saveAttendance(EmployeeAttendance entry) =>
+      repository.write(Collections.attendance, entry.id, entry.toMap());
+
+  Future<void> deleteAttendance(String id) =>
+      repository.delete(Collections.attendance, id);
+
+  Future<void> ensureDefaultEmployees([BusinessSettings? current]) async {
+    final settings = current ?? await this.settings().first;
+    final existing = await repository.watch(Collections.employees).first;
+    if (existing.isNotEmpty || settings.employeeCount <= 0) return;
+    final wage = settings.employeeDailyWagePerPerson;
+    final now = DateTime.now();
+    for (var index = 1; index <= settings.employeeCount; index++) {
+      final employee = Employee(
+        id: 'employee-$index',
+        name: 'Employee $index',
+        phone: '',
+        dailyWage: wage,
+        createdAt: now,
+      );
+      await saveEmployee(employee);
+    }
+  }
+
+  Future<void> saveEggEntry(EggEntry entry) =>
+      repository.write(Collections.eggLedger, entry.id, entry.toMap());
+
+  Future<void> deleteEggEntry(String id) =>
+      repository.delete(Collections.eggLedger, id);
+
+  Future<void> saveStockMovement(StockMovement movement) => repository.write(
+        Collections.stockMovements,
+        movement.id,
+        movement.toMap(),
+      );
+
+  Future<void> deleteStockMovement(String id) =>
+      repository.delete(Collections.stockMovements, id);
+
+  Future<void> saveCashTransaction(CashTransaction transaction) =>
+      repository.write(
+        Collections.cashTransactions,
+        transaction.id,
+        transaction.toMap(),
+      );
+
+  Future<void> deleteCashTransaction(String id) =>
+      repository.delete(Collections.cashTransactions, id);
 
   Future<void> savePersonalExpense(PersonalExpense expense) => repository.write(
         Collections.personalExpenses,

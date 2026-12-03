@@ -60,6 +60,20 @@ class _HomeScreenState extends State<HomeScreen> {
       from: Fmt.startOfWeek(now),
       to: Fmt.endOfWeek(now),
     );
+    final activeSack = data.activeSack;
+    final cycle = activeSack == null
+        ? null
+        : buildSackCycle(
+            sack: activeSack,
+            sales: data.sales,
+            expenses: data.expenses,
+            attendance: data.attendance,
+          );
+    final dayOrders =
+        data.orders.where((order) => Fmt.sameDay(order.createdAt, _selected));
+    final eggReserve = data.sales
+        .where((sale) => activeSack == null || sale.sackId == activeSack.id)
+        .fold(0.0, (sum, sale) => sum + sale.eggReserve);
 
     return Scaffold(
       body: RefreshIndicator(
@@ -118,7 +132,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   physics: const NeverScrollableScrollPhysics(),
                   mainAxisSpacing: 12,
                   crossAxisSpacing: 12,
-                  childAspectRatio: 1.35,
+                  childAspectRatio: 1.5,
                   children: [
                     SummaryCard(
                       label: S.revenue,
@@ -175,6 +189,151 @@ class _HomeScreenState extends State<HomeScreen> {
                       begin: 0.05,
                       duration: 260.ms,
                     ),
+              ),
+              const SizedBox(height: 14),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 18),
+                child: SoftCard(
+                  color: AppColors.blueSoft,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.inventory_2_outlined,
+                            color: AppColors.primaryDark,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              activeSack == null
+                                  ? 'No active sack'
+                                  : 'Sack ${activeSack.number ?? ''} cycle',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w900,
+                                color: AppColors.ink,
+                                fontSize: 16,
+                              ),
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: () => context.push('/business-settings'),
+                            child: const Text('Manage'),
+                          ),
+                        ],
+                      ),
+                      if (cycle == null)
+                        const Text(
+                          'Activate sack 8 to start clean accounting for new sales and expenses.',
+                          style: TextStyle(color: AppColors.muted),
+                        )
+                      else
+                        Row(
+                          children: [
+                            _WeekValue(
+                              Fmt.money(cycle.estimatedProfit),
+                              'Est. profit',
+                              AppColors.success,
+                            ),
+                            _WeekValue(
+                              '${cycle.sales.length}',
+                              S.sales,
+                              AppColors.primaryDark,
+                            ),
+                            _WeekValue(
+                              '${cycle.plates.round()}',
+                              'Plates',
+                              AppColors.accent,
+                            ),
+                            _WeekValue(
+                              '${eggReserve.round()}',
+                              'Eggs reserved',
+                              AppColors.primary,
+                            ),
+                          ],
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SectionTitle(
+                      title: 'Daily operations',
+                      action: TextButton(
+                        onPressed: () => context.push('/orders'),
+                        child: Text('${dayOrders.length} orders today'),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _QuickLink(
+                            icon: Icons.shopping_bag_outlined,
+                            label: 'Orders',
+                            color: AppColors.primaryDark,
+                            onTap: () => context.push('/orders'),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _QuickLink(
+                            icon: Icons.people_outline,
+                            label: 'Customers',
+                            color: AppColors.accent,
+                            onTap: () => context.push('/customers'),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _QuickLink(
+                            icon: Icons.egg_outlined,
+                            label: 'Inventory',
+                            color: AppColors.success,
+                            onTap: () => context.push('/inventory'),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _QuickLink(
+                            icon: Icons.badge_outlined,
+                            label: 'Employees',
+                            color: AppColors.primary,
+                            onTap: () => context.push('/employees'),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _QuickLink(
+                            icon: Icons.payments_outlined,
+                            label: 'Cash',
+                            color: AppColors.success,
+                            onTap: () => context.push('/cash'),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _QuickLink(
+                            icon: Icons.tune,
+                            label: 'Settings',
+                            color: AppColors.muted,
+                            onTap: () => context.push('/business-settings'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
               const SizedBox(height: 14),
               Padding(
@@ -400,6 +559,42 @@ class _WeekValue extends StatelessWidget {
             style: const TextStyle(color: AppColors.muted, fontSize: 12),
           ),
         ],
+      );
+}
+
+class _QuickLink extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+
+  const _QuickLink({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) => PressScale(
+        onTap: onTap,
+        child: SoftCard(
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+          child: Column(
+            children: [
+              Icon(icon, color: color, size: 22),
+              const SizedBox(height: 6),
+              Text(
+                label,
+                style: const TextStyle(
+                  color: AppColors.ink,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 11,
+                ),
+              ),
+            ],
+          ),
+        ),
       );
 }
 

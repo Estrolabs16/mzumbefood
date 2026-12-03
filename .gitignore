@@ -57,11 +57,16 @@ ios/Flutter/flutter_export_environment.sh
 node_modules/
 .env
 
-# Firebase credentials
+# Firebase credentials and auth exports
 /android/app/google-services.json
 **/GoogleService-Info.plist
 **/*firebase-adminsdk*.json
 **/*service-account*.json
+auth_export.json
+*_export.json
+firebase-debug.log
+firestore-debug.log
+
 
 # Release binaries
 /*.apk

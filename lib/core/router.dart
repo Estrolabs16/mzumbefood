@@ -4,6 +4,12 @@ import 'package:mzumbefood/providers.dart';
 import 'package:mzumbefood/screens/add_expense.dart';
 import 'package:mzumbefood/screens/add_sale.dart';
 import 'package:mzumbefood/screens/analytics.dart';
+import 'package:mzumbefood/screens/business_settings.dart';
+import 'package:mzumbefood/screens/cash.dart';
+import 'package:mzumbefood/screens/customers.dart';
+import 'package:mzumbefood/screens/employees.dart';
+import 'package:mzumbefood/screens/inventory.dart';
+import 'package:mzumbefood/screens/orders.dart';
 import 'package:mzumbefood/screens/auth/create_account.dart';
 import 'package:mzumbefood/screens/auth/forgot_password.dart';
 import 'package:mzumbefood/screens/auth/sign_in.dart';
@@ -108,6 +114,24 @@ GoRouter buildRouter(AuthProvider auth) {
         builder: (context, state) => const MishkakiScreen(),
       ),
       GoRoute(path: '/sacks', builder: (context, state) => const SacksScreen()),
+      GoRoute(
+        path: '/business-settings',
+        builder: (context, state) => const BusinessSettingsScreen(),
+      ),
+      GoRoute(
+        path: '/customers',
+        builder: (context, state) => const CustomersScreen(),
+      ),
+      GoRoute(path: '/orders', builder: (context, state) => const OrdersScreen()),
+      GoRoute(
+        path: '/employees',
+        builder: (context, state) => const EmployeesScreen(),
+      ),
+      GoRoute(
+        path: '/inventory',
+        builder: (context, state) => const InventoryScreen(),
+      ),
+      GoRoute(path: '/cash', builder: (context, state) => const CashScreen()),
       GoRoute(
         path: '/expense-names',
         builder: (context, state) => const ExpenseNamesScreen(),

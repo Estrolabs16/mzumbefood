@@ -330,3 +330,269 @@ double average(Iterable<double> values) {
   if (list.isEmpty) return 0;
   return list.fold<double>(0, (sum, value) => sum + value) / list.length;
 }
+
+class SackCycleSummary {
+  final Sack sack;
+  final List<Sale> sales;
+  final List<Expense> expenses;
+  final List<EmployeeAttendance> attendance;
+  final double revenue;
+  final double ingredientCost;
+  final double sackCost;
+  final double expensesTotal;
+  final double wages;
+  final double eggReserve;
+  final double plates;
+
+  const SackCycleSummary({
+    required this.sack,
+    required this.sales,
+    required this.expenses,
+    required this.attendance,
+    required this.revenue,
+    required this.ingredientCost,
+    required this.sackCost,
+    required this.expensesTotal,
+    required this.wages,
+    required this.eggReserve,
+    required this.plates,
+  });
+
+  double get estimatedProfit =>
+      revenue - ingredientCost - sackCost - expensesTotal - wages;
+
+  double get confirmedProfit => sack.confirmedProfit ?? estimatedProfit;
+
+  bool get isClosed => sack.status == 'closed' || sack.finishedDate != null;
+}
+
+SackCycleSummary buildSackCycle({
+  required Sack sack,
+  required Iterable<Sale> sales,
+  required Iterable<Expense> expenses,
+  Iterable<EmployeeAttendance> attendance = const [],
+  DateTime? from,
+  DateTime? to,
+}) {
+  final sackSales = sales
+      .where((sale) => sale.sackId == sack.id)
+      .where((sale) => from == null || !sale.date.isBefore(from))
+      .where((sale) => to == null || sale.date.isBefore(to))
+      .toList();
+  final sackExpenses = expenses
+      .where((expense) => expense.sackId == sack.id)
+      .where((expense) => from == null || !expense.date.isBefore(from))
+      .where((expense) => to == null || expense.date.isBefore(to))
+      .toList();
+  final sackAttendance = attendance
+      .where((entry) => entry.sackId == sack.id && entry.worked)
+      .where((entry) => from == null || !entry.date.isBefore(from))
+      .where((entry) => to == null || entry.date.isBefore(to))
+      .toList();
+  return SackCycleSummary(
+    sack: sack,
+    sales: sackSales,
+    expenses: sackExpenses,
+    attendance: sackAttendance,
+    revenue: sackSales.fold(0, (sum, sale) => sum + sale.total),
+    ingredientCost: sackSales.fold(0, (sum, sale) => sum + sale.cost),
+    sackCost: sack.cost,
+    expensesTotal: sackExpenses.fold(0, (sum, expense) => sum + expense.amount),
+    wages: sackAttendance.fold(0, (sum, entry) => sum + entry.wage),
+    eggReserve: sackSales.fold(0, (sum, sale) => sum + sale.eggReserve),
+    plates: sackSales.fold(0, (sum, sale) => sum + sale.plates),
+  );
+}
+
+class EggStockSummary {
+  final int purchasedEggs;
+  final int usedEggs;
+  final int adjustmentEggs;
+  final int stockEggs;
+  final double purchaseCost;
+  final double reserve;
+
+  const EggStockSummary({
+    required this.purchasedEggs,
+    required this.usedEggs,
+    required this.adjustmentEggs,
+    required this.stockEggs,
+    required this.purchaseCost,
+    required this.reserve,
+  });
+}
+
+EggStockSummary eggStockSummary({
+  required Iterable<EggEntry> entries,
+  required BusinessSettings settings,
+}) {
+  var purchased = 0;
+  var used = 0;
+  var adjustment = 0;
+  var cost = 0.0;
+  var reserve = 0.0;
+  for (final entry in entries) {
+    switch (entry.type) {
+      case 'purchase':
+        purchased += entry.trays * settings.eggTraySize + entry.eggs;
+        cost += entry.cost;
+        break;
+      case 'usage':
+        used += entry.eggs;
+        break;
+      case 'adjustment':
+        adjustment += entry.eggs;
+        break;
+      case 'reserve':
+        reserve += entry.cost;
+        break;
+    }
+  }
+  return EggStockSummary(
+    purchasedEggs: purchased,
+    usedEggs: used,
+    adjustmentEggs: adjustment,
+    stockEggs: purchased + adjustment - used,
+    purchaseCost: cost,
+    reserve: reserve,
+  );
+}
+
+class PayrollSummary {
+  final int workedDays;
+  final double wages;
+  final List<EmployeeAttendance> entries;
+
+  const PayrollSummary({
+    required this.workedDays,
+    required this.wages,
+    required this.entries,
+  });
+}
+
+PayrollSummary payrollSummary({
+  required Iterable<EmployeeAttendance> attendance,
+  DateTime? from,
+  DateTime? to,
+  String? sackId,
+}) {
+  final entries = attendance
+      .where((entry) => entry.worked)
+      .where((entry) => sackId == null || entry.sackId == sackId)
+      .where((entry) => from == null || !entry.date.isBefore(from))
+      .where((entry) => to == null || entry.date.isBefore(to))
+      .toList();
+  return PayrollSummary(
+    workedDays: entries.length,
+    wages: entries.fold(0, (sum, entry) => sum + entry.wage),
+    entries: entries,
+  );
+}
+
+class CashSummary {
+  final double totalIn;
+  final double totalOut;
+  final double balance;
+  final Map<String, double> byMethod;
+
+  const CashSummary({
+    required this.totalIn,
+    required this.totalOut,
+    required this.balance,
+    required this.byMethod,
+  });
+}
+
+CashSummary cashSummary({
+  required Iterable<CashTransaction> transactions,
+  DateTime? from,
+  DateTime? to,
+}) {
+  var totalIn = 0.0;
+  var totalOut = 0.0;
+  final byMethod = <String, double>{};
+  for (final entry in transactions) {
+    if (!_matches(entry.date, from, to)) continue;
+    if (entry.type == 'in') {
+      totalIn += entry.amount;
+    } else {
+      totalOut += entry.amount;
+    }
+    byMethod[entry.method] =
+        (byMethod[entry.method] ?? 0) + entry.signedAmount;
+  }
+  return CashSummary(
+    totalIn: totalIn,
+    totalOut: totalOut,
+    balance: totalIn - totalOut,
+    byMethod: byMethod,
+  );
+}
+
+class StockSummary {
+  final double purchased;
+  final double used;
+  final double wasted;
+  final double adjustments;
+  final double balance;
+  final double spend;
+
+  const StockSummary({
+    required this.purchased,
+    required this.used,
+    required this.wasted,
+    required this.adjustments,
+    required this.balance,
+    required this.spend,
+  });
+}
+
+StockSummary stockSummary({
+  required Iterable<StockMovement> movements,
+  String item = 'Potatoes',
+  DateTime? from,
+  DateTime? to,
+}) {
+  var purchased = 0.0;
+  var used = 0.0;
+  var wasted = 0.0;
+  var adjustments = 0.0;
+  var spend = 0.0;
+  for (final entry in movements) {
+    if (entry.item != item) continue;
+    if (!_matches(entry.date, from, to)) continue;
+    switch (entry.type) {
+      case 'purchase':
+        purchased += entry.quantity;
+        spend += entry.amount;
+        break;
+      case 'usage':
+        used += entry.quantity;
+        break;
+      case 'wastage':
+        wasted += entry.quantity;
+        break;
+      case 'adjustment':
+        adjustments += entry.quantity;
+        break;
+    }
+  }
+  return StockSummary(
+    purchased: purchased,
+    used: used,
+    wasted: wasted,
+    adjustments: adjustments,
+    balance: purchased + adjustments - used - wasted,
+    spend: spend,
+  );
+}
+
+double platesForItems(Iterable<SaleLine> items) => items.fold(0, (sum, item) {
+      final name = item.name.toLowerCase();
+      final isPlate = name.contains('chips') ||
+          name.contains('rice') ||
+          name.contains('wali') ||
+          name.contains('kavu');
+      return sum + (isPlate ? item.qty : 0);
+    });
+
