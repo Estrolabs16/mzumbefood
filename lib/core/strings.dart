@@ -136,4 +136,9 @@ abstract final class S {
   static const usage = 'Usage';
   static const adjustment = 'Adjustment';
   static const method = 'Method';
+  static const importContacts = 'Import from contacts';
+  static const saveToContacts = 'Save to contacts';
+  static const copyNumbers = 'Copy all numbers';
+  static const promotionList = 'Promotion list';
+  static const sendBulkSms = 'Send bulk SMS';
 }

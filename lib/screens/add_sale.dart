@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mzumbefood/core/format.dart';
+import 'package:mzumbefood/core/logic.dart';
 import 'package:mzumbefood/core/strings.dart';
 import 'package:mzumbefood/core/theme.dart';
 import 'package:mzumbefood/data/repository.dart';
@@ -196,6 +197,11 @@ class _AddSaleScreenState extends State<AddSaleScreen> {
           );
           final isEdited = order.existingId != null && reuseExistingId;
           if (isEdited) reuseExistingId = false;
+          final plates = platesForItems([saleLine]);
+          final lower = item.name.toLowerCase();
+          final isChipsMayai =
+              lower.contains('chips') && lower.contains('mayai');
+          final eggReserve = isChipsMayai ? 633.33 * saleLine.qty : 0.0;
           final sale = Sale(
             id: isEdited ? order.existingId! : newId(),
             date: order.date,
@@ -210,6 +216,8 @@ class _AddSaleScreenState extends State<AddSaleScreen> {
                 : DateTime.now(),
             updatedAt: isEdited ? DateTime.now() : null,
             sackId: sackId,
+            plates: plates,
+            eggReserve: eggReserve,
           );
           Debt? debt;
           if (order.unpaid) {
@@ -255,9 +263,11 @@ class _AddSaleScreenState extends State<AddSaleScreen> {
       0.0,
       (sum, order) => sum + order.total(menu),
     );
-    final orderCount = _orders.fold(
+    final orderCount = _orders.fold<int>(
       0,
-      (sum, order) => sum + order.lines.length,
+      (sum, order) =>
+          sum +
+          order.lines.fold<int>(0, (lineSum, line) => lineSum + _lineQty(line).round()),
     );
 
     return Scaffold(

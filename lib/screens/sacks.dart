@@ -30,7 +30,12 @@ class _SacksScreenState extends State<SacksScreen> {
   @override
   Widget build(BuildContext context) {
     final data = context.watch<DataProvider>();
-    final stats = buildSackStats(sacks: data.sacks, sales: data.sales);
+    final stats = buildSackStats(
+      sacks: data.sacks,
+      sales: data.sales,
+      expenses: data.expenses,
+      attendance: data.attendance,
+    );
     final statsById = {for (final item in stats) item.sack.id: item};
     final active = data.sacks
         .where((sack) => sack.finishedDate == null)
@@ -289,22 +294,24 @@ class _SackCard extends StatelessWidget {
                   color: AppColors.blueSoft,
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                child: Column(
                   children: [
-                    _SackValue(
-                      Fmt.money(stats!.ingredientCost),
-                      'ingredient cost',
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        _SackValue(Fmt.money(stats!.ingredientCost), 'ingredient cost'),
+                        _SackValue(Fmt.money(stats!.sackCost), 'sack cost', color: AppColors.accent),
+                        _SackValue(Fmt.money(stats!.expenses), 'expenses', color: AppColors.danger),
+                      ],
                     ),
-                    _SackValue(
-                      Fmt.money(stats!.sackCost),
-                      'sack cost',
-                      color: AppColors.accent,
-                    ),
-                    _SackValue(
-                      Fmt.money(stats!.profit),
-                      'profit',
-                      color: AppColors.success,
+                    const SizedBox(height: 10),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        _SackValue(Fmt.money(stats!.wages), 'wages', color: AppColors.primaryDark),
+                        _SackValue('${stats!.orders}', 'orders', color: AppColors.primary),
+                        _SackValue(Fmt.money(stats!.profit), 'net profit', color: AppColors.success),
+                      ],
                     ),
                   ],
                 ),

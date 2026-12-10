@@ -49,6 +49,8 @@
 		</dict>
 		<key>UIApplicationSupportsIndirectInputEvents</key>
 		<true/>
+		<key>NSContactsUsageDescription</key>
+		<string>MU Food Delivery uses contacts to add and select customer phone numbers.</string>
 		<key>UILaunchStoryboardName</key>
 		<string>LaunchScreen</string>
 		<key>UIMainStoryboardFile</key>

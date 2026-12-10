@@ -155,6 +155,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     SummaryCard(
                       label: S.orders,
                       value: totals.orders.toDouble(),
+                      subtitle: '${daySales.length} sales',
                       icon: Icons.shopping_bag,
                       color: AppColors.primary,
                       monetary: false,

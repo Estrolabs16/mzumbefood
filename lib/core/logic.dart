@@ -49,7 +49,7 @@ Totals totalsFor({
     if (!_matches(sale.date, from, to)) continue;
     revenue += sale.total;
     cost += sale.cost;
-    orders++;
+    orders += sale.items.fold<int>(0, (sum, item) => sum + item.qty.round());
   }
   for (final item in mishkaki) {
     if (!_matches(item.date, from, to)) continue;
@@ -100,6 +100,10 @@ class SackStats {
   final double revenue;
   final double ingredientCost;
   final double sackCost;
+  final double expenses;
+  final double wages;
+  final int orders;
+  final double plates;
 
   const SackStats({
     required this.sack,
@@ -108,16 +112,24 @@ class SackStats {
     required this.revenue,
     required this.ingredientCost,
     required this.sackCost,
+    this.expenses = 0,
+    this.wages = 0,
+    this.orders = 0,
+    this.plates = 0,
   });
 
-  double get profit => revenue - ingredientCost - sackCost;
+  double get profit => revenue - ingredientCost - sackCost - expenses - wages;
 }
 
 List<SackStats> buildSackStats({
   required Iterable<Sack> sacks,
   required Iterable<Sale> sales,
+  Iterable<Expense> expenses = const [],
+  Iterable<EmployeeAttendance> attendance = const [],
 }) {
   final allSales = sales.toList();
+  final allExpenses = expenses.toList();
+  final allAttendance = attendance.toList();
   final stats = sacks.map((sack) {
     final start = Fmt.startOfDay(sack.boughtDate);
     final finish = Fmt.startOfDay(sack.finishedDate ?? DateTime.now());
@@ -140,6 +152,33 @@ List<SackStats> buildSackStats({
                   (sale.sackId == null || sale.sackId!.isEmpty) &&
                   !sale.date.isBefore(start) &&
                   sale.date.isBefore(end),
+            )
+            .toList();
+    final linkedExpenses = allExpenses
+        .where((expense) => expense.sackId == sack.id)
+        .toList();
+    final attributedExpenses = linkedExpenses.isNotEmpty
+        ? linkedExpenses
+        : allExpenses
+            .where(
+              (expense) =>
+                  (expense.sackId == null || expense.sackId!.isEmpty) &&
+                  !expense.date.isBefore(start) &&
+                  expense.date.isBefore(end),
+            )
+            .toList();
+    final linkedAttendance = allAttendance
+        .where((entry) => entry.sackId == sack.id && entry.worked)
+        .toList();
+    final attributedAttendance = linkedAttendance.isNotEmpty
+        ? linkedAttendance
+        : allAttendance
+            .where(
+              (entry) =>
+                  entry.worked &&
+                  (entry.sackId == null || entry.sackId!.isEmpty) &&
+                  !entry.date.isBefore(start) &&
+                  entry.date.isBefore(end),
             )
             .toList();
 
@@ -165,6 +204,16 @@ List<SackStats> buildSackStats({
       revenue: attributed.fold(0, (sum, sale) => sum + sale.total),
       ingredientCost: attributed.fold(0, (sum, sale) => sum + sale.cost),
       sackCost: sack.cost,
+      expenses: attributedExpenses.fold(0, (sum, e) => sum + e.amount),
+      wages: attributedAttendance.fold(0, (sum, e) => sum + e.wage),
+      orders: attributed.fold<int>(
+        0,
+        (sum, sale) => sum + sale.items.fold<int>(0, (s, item) => s + item.qty.round()),
+      ),
+      plates: attributed.fold(
+        0,
+        (sum, sale) => sum + (sale.plates > 0 ? sale.plates : platesForItems(sale.items)),
+      ),
     );
   }).toList()
     ..sort((a, b) => b.sack.boughtDate.compareTo(a.sack.boughtDate));
@@ -400,7 +449,10 @@ SackCycleSummary buildSackCycle({
     expensesTotal: sackExpenses.fold(0, (sum, expense) => sum + expense.amount),
     wages: sackAttendance.fold(0, (sum, entry) => sum + entry.wage),
     eggReserve: sackSales.fold(0, (sum, sale) => sum + sale.eggReserve),
-    plates: sackSales.fold(0, (sum, sale) => sum + sale.plates),
+    plates: sackSales.fold(
+      0,
+      (sum, sale) => sum + (sale.plates > 0 ? sale.plates : platesForItems(sale.items)),
+    ),
   );
 }
 
